@@ -1,0 +1,111 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Rol {
+  USUARIO
+  ADMIN
+}
+
+enum EstadoUsuario {
+  ACTIVO
+  INACTIVO
+}
+
+enum Camara {
+  SENADORES
+  DIPUTADOS
+}
+
+enum EstadoPropuesta {
+  BORRADOR
+  PENDIENTE
+  EN_REVISION
+  APROBADA
+  RECHAZADA
+  OBSERVADA
+}
+
+model Usuario {
+  id            String          @id @default(uuid())
+  nombre        String
+  email         String          @unique
+  cedula        String          @unique
+  password      String
+  rol           Rol             @default(USUARIO)
+  estado        EstadoUsuario   @default(ACTIVO)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  propuestas    PropuestaLey[]
+  historiales   HistorialEstado[]
+  auditorias    Auditoria[]
+
+  @@map("usuarios")
+}
+
+model Categoria {
+  id          String         @id @default(uuid())
+  nombre      String         @unique
+  descripcion String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  propuestas  PropuestaLey[]
+
+  @@map("categorias")
+}
+
+model PropuestaLey {
+  id             String            @id @default(uuid())
+  titulo         String
+  resumen        String
+  articulado     Json
+  camaraOrigen   Camara
+  estado         EstadoPropuesta   @default(BORRADOR)
+  numeroLey      Int?
+  anioLey        Int?
+  archivoPdfUrl  String?
+  deletedAt      DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  usuarioId      String
+  usuario        Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  categoriaId    String
+  categoria      Categoria         @relation(fields: [categoriaId], references: [id])
+  historiales    HistorialEstado[]
+
+  @@unique([numeroLey, anioLey])
+  @@map("propuestas_ley")
+}
+
+model HistorialEstado {
+  id           String            @id @default(uuid())
+  estadoAnterior EstadoPropuesta?
+  estadoNuevo  EstadoPropuesta
+  comentario   String?
+  createdAt    DateTime          @default(now()) 
+  propuestaId  String
+  propuesta    PropuestaLey      @relation(fields: [propuestaId], references: [id], onDelete: Cascade)
+  usuarioId    String
+  usuario      Usuario           @relation(fields: [usuarioId], references: [id])
+
+  @@map("historial_estados")
+}
+
+model Auditoria {
+  id        String   @id @default(uuid())
+  accion    String
+  entidad   String
+  entidadId String?
+  detalles  Json?
+  ip        String?
+  createdAt DateTime @default(now())
+  usuarioId String?
+  usuario   Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@map("auditorias")
+}
